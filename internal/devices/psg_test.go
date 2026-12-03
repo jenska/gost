@@ -1,6 +1,11 @@
 package devices
 
-import "testing"
+import (
+	"bytes"
+	"encoding/gob"
+	"slices"
+	"testing"
+)
 
 func TestPSGReadWriteTracksSelectedRegister(t *testing.T) {
 	psg := NewPSG(8_000_000)
@@ -129,5 +134,68 @@ func writePSGRegister(t *testing.T, psg *PSG, reg, value byte) {
 	}
 	if err := psg.Write(0, psgBase+2, uint32(value)); err != nil {
 		t.Fatalf("write register %d: %v", reg, err)
+	}
+}
+
+func drainPSG(p *PSG) []float32 {
+	samples := make([]float32, 8192)
+	return samples[:p.DrainMonoF32(samples)]
+}
+
+func TestPSGSaveStateContinuesTheWaveform(t *testing.T) {
+	orig := NewPSG(8_000_000)
+	for _, w := range [][2]byte{
+		{0, 0x1d}, {1, 0x01}, {6, 0x05}, {7, 0x30}, {8, 0x0f}, {9, 0x10},
+		{11, 0x0b}, {12, 0x00}, {13, 0x0e}, {2, 0x77}, {14, 0x05},
+	} {
+		writePSGRegister(t, orig, w[0], w[1])
+	}
+	orig.Advance(12_347) // leaves a fractional PSG cycle in the clock domain
+	drainPSG(orig)
+
+	var buf bytes.Buffer
+	if err := orig.SaveState(gob.NewEncoder(&buf)); err != nil {
+		t.Fatal(err)
+	}
+	restored := NewPSG(8_000_000)
+	writePSGRegister(t, restored, 0, 0xff)
+	if err := restored.LoadState(gob.NewDecoder(&buf)); err != nil {
+		t.Fatal(err)
+	}
+	drainPSG(restored)
+
+	if restored.address != orig.address || restored.portALatch != orig.portALatch {
+		t.Fatalf("address/port latch %d/%#x, want %d/%#x", restored.address, restored.portALatch, orig.address, orig.portALatch)
+	}
+	for range 3 {
+		orig.Advance(30_001)
+		restored.Advance(30_001)
+		want, got := drainPSG(orig), drainPSG(restored)
+		if len(want) == 0 || !slices.Equal(got, want) {
+			t.Fatalf("output differs after LoadState (%d vs %d samples)", len(got), len(want))
+		}
+	}
+}
+
+func TestPSGLoadStateFailureLeavesPSGAlone(t *testing.T) {
+	p := NewPSG(8_000_000)
+	p.Advance(5) // a remainder in the clock domain that a load must not touch
+	domain, err := NewPSG(8_000_000).clockDomain.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := gob.NewEncoder(&buf).Encode(psgState{Address: 3, Chip: []byte("junk"), ClockDomain: domain}); err != nil {
+		t.Fatal(err)
+	}
+	writePSGRegister(t, p, 8, 0x0f)
+	if err := p.LoadState(gob.NewDecoder(&buf)); err == nil {
+		t.Fatal("LoadState accepted a corrupt chip state")
+	}
+	if p.address != 8 || p.clockDomain.Remainder() == 0 {
+		t.Fatalf("address %d, remainder %d: a failed load changed the PSG", p.address, p.clockDomain.Remainder())
+	}
+	if v, _ := p.Read(0, psgBase); v != 0x0f {
+		t.Fatalf("register 8 = %#x, want 0x0f", v)
 	}
 }

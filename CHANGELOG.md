@@ -13,8 +13,9 @@
   by a machine built differently (model, RAM, ROM, cartridge, monitor,
   clocks, clock chips, blitter, hard disk size), and a failed load leaves
   the machine untouched. The hard disk's contents stay in its image file and
-  are not part of a state; the YM2149's waveform counters are not reachable
-  through its API, so a note playing while the state was saved restarts.
+  are not part of a state. The YM2149 is saved whole through ym2149's own
+  save states, counters, noise and envelope position included, so a note
+  playing while the state was saved carries on where it was.
   In the desktop app `F11` quick-saves, `Shift+F11` quick-loads, and the F12
   panel has a "Save States" page for named states under
   `<user config dir>/gost/states`.
@@ -38,7 +39,7 @@
   halted state used above, the 68000 core now runs trace mode (T1, vector 9)
   and models the prefetch queue, so code that writes the next instruction
   runs the old one, as on a real ST. `github.com/jenska/ym2149` v1.3.0 →
-  v1.3.2
+  v1.4.0, which adds the chip save states used above
 
 ## v0.4.1 - 2026-11-27
 

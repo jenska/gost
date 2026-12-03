@@ -524,18 +524,28 @@ func (r *ICDRTC) setState(s *icdRTCState) {
 // --- Sound ---
 
 type psgState struct {
-	Address    byte
-	Registers  [16]byte
-	PortALatch byte
-	PortBLatch byte
+	Address     byte
+	Chip        []byte // ym2149 Chip.MarshalBinary
+	ClockDomain []byte // ym2149 ClockDomain.MarshalBinary
+	PortALatch  byte
+	PortBLatch  byte
 }
 
-// SaveState saves the YM2149's registers and port latches. The chip's tone,
-// noise and envelope counters are not reachable through its API; LoadState
-// rebuilds the chip from its registers, so a note in progress restarts its
-// waveform. Nothing the CPU can read depends on them.
+// SaveState saves the YM2149 whole: registers, tone, noise and envelope
+// generators with their counters, and the resampler phase, so a note playing
+// while the state was saved continues where it was. The CPU-to-PSG clock
+// domain keeps its fractional cycle. PCM already queued for the host is not
+// part of it.
 func (p *PSG) SaveState(e *gob.Encoder) error {
-	return e.Encode(psgState{Address: p.address, Registers: p.registers, PortALatch: p.portALatch, PortBLatch: p.portBLatch})
+	chip, err := p.chip.MarshalBinary()
+	if err != nil {
+		return fmt.Errorf("YM2149 state: %w", err)
+	}
+	domain, err := p.clockDomain.MarshalBinary()
+	if err != nil {
+		return fmt.Errorf("YM2149 state: %w", err)
+	}
+	return e.Encode(psgState{Address: p.address, Chip: chip, ClockDomain: domain, PortALatch: p.portALatch, PortBLatch: p.portBLatch})
 }
 
 func (p *PSG) LoadState(d *gob.Decoder) error {
@@ -543,15 +553,17 @@ func (p *PSG) LoadState(d *gob.Decoder) error {
 	if err != nil {
 		return err
 	}
-	p.chip.Reset()
-	p.clockDomain.Reset()
-	for reg, value := range s.Registers {
-		p.chip.SelectRegister(byte(reg))
-		p.chip.WriteData(value)
+	// Check the clock domain on a copy first: the chip's UnmarshalBinary
+	// changes nothing when it fails, so nothing changes unless both load.
+	domain := *p.clockDomain
+	if err := domain.UnmarshalBinary(s.ClockDomain); err != nil {
+		return fmt.Errorf("YM2149 state: %w", err)
 	}
-	p.chip.ClearPendingWrites()
-	p.address, p.registers = s.Address, s.Registers
-	p.chip.SelectRegister(p.address)
+	if err := p.chip.UnmarshalBinary(s.Chip); err != nil {
+		return fmt.Errorf("YM2149 state: %w", err)
+	}
+	*p.clockDomain = domain
+	p.address = s.Address
 	p.portALatch, p.portBLatch = s.PortALatch, s.PortBLatch
 	return nil
 }
