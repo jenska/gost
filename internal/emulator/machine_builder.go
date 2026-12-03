@@ -85,15 +85,21 @@ func newMachine(cfg *config.Config, romImage []byte, cartridgeImage []byte, opts
 
 	wirePSGPorts(psg, fdc, mfp, printer)
 
+	scratch := devices.NewScratchRegion(0xFF8006, 0xFF8008)
 	busDevices := []cpu.Device{
-		overlayROM,
+		// The GLUE reads the CPU's function code lines: user-mode accesses to
+		// the vectors and system variables below $800 take a bus error. The
+		// guard comes first, so RAM's direct-access span starts at $800 and
+		// every low-memory access is checked. Behind it, the boot ROM overlay
+		// answers for the reset vectors until TOS turns it off.
+		devices.NewSupervisorOnly(0, devices.ProtectedLowMemoryEnd-1, devices.NewLowMemory(overlayROM, ram)),
 		ram,
 		ram.HighMirror(),
 		memoryConfig,
 		// $FF8006 is a system-control address EmuTOS pokes at startup; GoST does
 		// not model it, so a scratch word answers the probe. GLUE itself (below)
 		// is not memory-mapped.
-		devices.NewScratchRegion(0xFF8006, 0xFF8008),
+		scratch,
 		shifter,
 		blitterDevice(blitter, opts),
 		mfp,
@@ -118,7 +124,7 @@ func newMachine(cfg *config.Config, romImage []byte, cartridgeImage []byte, opts
 	for _, mirror := range mirrors {
 		busDevices = append(busDevices, mirror)
 	}
-	bus := cpu.NewBus(busDevices...)
+	bus := cpu.NewBus(guardIODevices(busDevices)...)
 	// RAM is read directly only while the MMU maps it one to one, and its range
 	// follows the configured banks, so the bus remaps on every bank change.
 	memoryConfig.OnLayoutChange(bus.Remap)
@@ -157,6 +163,9 @@ func newMachine(cfg *config.Config, romImage []byte, cartridgeImage []byte, opts
 		rs232:        rs232,
 		steSound:     steSound,
 		megaRTC:      megaRTC,
+		blitter:      blitter,
+		scratch:      scratch,
+		identity:     newMachineIdentity(cfg, romImage, cartridgeImage, !opts.noBlitter),
 		clocked:      clockedDevices(glue, mfp, acia, fdc, psg, steSound),
 		frameCycles:  frameCycles,
 		traceWriter:  io.Discard,
@@ -250,4 +259,20 @@ func blitterDevice(blitter *devices.Blitter, opts machineOptions) cpu.Device {
 		return devices.NewBusErrorRegion(devices.AddressRange{Start: 0xFF8A00, End: 0xFF8A40})
 	}
 	return blitter
+}
+
+// guardIODevices puts every device in the I/O area from $FF8000 behind a
+// supervisor guard. Like the GLUE, it answers user-mode accesses there with a
+// bus error, the open-bus holes between the registers included.
+func guardIODevices(busDevices []cpu.Device) []cpu.Device {
+	guarded := make([]cpu.Device, len(busDevices))
+	for i, device := range busDevices {
+		guarded[i] = device
+		if ranged, ok := device.(cpu.AddressRangeDevice); ok {
+			if start, _ := ranged.AddressRange(); start >= ioBase {
+				guarded[i] = devices.GuardSupervisorOnly(device)
+			}
+		}
+	}
+	return guarded
 }

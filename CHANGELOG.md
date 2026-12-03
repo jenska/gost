@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Added
+
+- Save states. `Machine.SaveState` / `Machine.LoadState` freeze the ST at the
+  end of a frame and continue from there cycle for cycle: the CPU through
+  m68kemu's `CPU.SaveState` (registers, prefetch queue, halted state), RAM,
+  the memory configuration, shifter, GLUE, blitter, MFP, ACIA with IKBD and
+  MIDI, DMA/WD1772 with the floppy disks, ACSI and ICD clock, YM2149, STE
+  sound, Mega RTC and the ports. A state is refused with `ErrStateMismatch`
+  by a machine built differently (model, RAM, ROM, cartridge, monitor,
+  clocks, clock chips, blitter, hard disk size), and a failed load leaves
+  the machine untouched. The hard disk's contents stay in its image file and
+  are not part of a state; the YM2149's waveform counters are not reachable
+  through its API, so a note playing while the state was saved restarts.
+  In the desktop app `F11` quick-saves, `Shift+F11` quick-loads, and the F12
+  panel has a "Save States" page for named states under
+  `<user config dir>/gost/states`.
+
+- User-mode protection as the ST's GLUE does it: the CPU's function code now
+  reaches the bus (m68kemu `FunctionCodeDevice`), and a user-mode access to
+  the vectors and system variables at `$000000-$0007FF` or anywhere in the
+  I/O area from `$FF8000` takes a bus error. Supervisor code, blitter and DMA
+  accesses and host tools pass as before. `devices.SupervisorOnly` guards a
+  device; `devices.LowMemory` serves the guarded low memory from the boot ROM
+  overlay or RAM.
+- `Machine.Halted`. A double bus fault now halts the 68000 and the ST hangs
+  with it, as on real hardware: video, timers and sound keep running and a
+  reset (`F12` reboot) brings the machine back. Before, the fault ended the
+  desktop session with an error. Headless runs report the halt in their
+  summary line.
+
+### Dependencies
+
+- `github.com/jenska/m68kemu` v1.9.0 → v1.10.0. Besides function codes and the
+  halted state used above, the 68000 core now runs trace mode (T1, vector 9)
+  and models the prefetch queue, so code that writes the next instruction
+  runs the old one, as on a real ST. `github.com/jenska/ym2149` v1.3.0 →
+  v1.3.2
+
 ## v0.4.1 - 2026-11-27
 
 ### Added

@@ -95,5 +95,9 @@ func runHeadless(cfg *config.Config, session *emulator.Session) {
 		fmt.Fprintf(os.Stderr, "save hard disk image: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("frames=%d cycles=%d pc=%06x sr=%04x\n", cfg.Frames, machine.Cycles(), regs.PC, regs.SR)
+	halted := ""
+	if machine.Halted() {
+		halted = " halted (double bus fault)"
+	}
+	fmt.Printf("frames=%d cycles=%d pc=%06x sr=%04x%s\n", cfg.Frames, machine.Cycles(), regs.PC, regs.SR, halted)
 }

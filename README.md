@@ -200,6 +200,8 @@ go run ./cmd/gost --config configs/atari-1040ste-color.json
 
 During desktop execution, press `F12` to open the GoST configuration panel as a HUD over the running ST screen — opening it never resizes or rescales the emulated display; if the panel is taller than the current ST resolution, scroll with the mouse wheel to reach the rest of it. It exposes the same settings as the launcher (model preset, monitor, RAM, CPU, ROM, floppy A/B, hard disk, RTC, fullscreen, scale) plus profile save/load. `Apply & Reboot` rebuilds the machine and cold-boots the emulated ST with the new settings; `Browse` opens the native file selector where supported, with manual path entry available on every build.
 
+Save states freeze the running ST and let you continue from that exact moment later: `F11` saves to the quick slot and `Shift+F11` loads it, and the `Save States` page of the `F12` panel saves and loads named states. A state holds the CPU, RAM, every chip and the disks in the floppy drives, stored under `<user config dir>/gost/states`. It loads only into the same machine setup (model, RAM, TOS ROM, monitor, clocks). The hard disk's contents are not part of a state.
+
 ## WebAssembly
 
 GoST compiles to `GOOS=js GOARCH=wasm`, and the bundled EmuTOS image lets the browser build boot without a separate ROM download step.

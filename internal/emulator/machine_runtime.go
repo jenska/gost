@@ -1,6 +1,7 @@
 package emulator
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/jenska/gost/internal/devices"
@@ -84,11 +85,29 @@ func (m *Machine) runCPU(budget uint64) error {
 	budget -= m.cpuCycleDebt
 	start := m.cpu.Cycles()
 	if err := m.cpu.RunCycles(budget); err != nil {
+		if !errors.Is(err, cpu.ErrHalted) {
+			m.cpuCycleDebt = 0
+			return err
+		}
+		// A double bus fault halts the 68000, and the ST hangs with it: the
+		// video, timers and sound keep running until the machine is reset.
+		// The halting instruction ended RunCycles early, so the halted CPU
+		// sits out the rest of the budget.
 		m.cpuCycleDebt = 0
-		return err
+		if used := m.cpu.Cycles() - start; used < budget {
+			if err := m.cpu.RunCycles(budget - used); err != nil {
+				return err
+			}
+		}
 	}
 	m.cpuCycleDebt = m.cpu.Cycles() - start - budget
 	return nil
+}
+
+// Halted reports whether a double bus fault has halted the CPU. Only a reset
+// brings the ST back.
+func (m *Machine) Halted() bool {
+	return m.cpu.Halted()
 }
 
 func (m *Machine) nextStepQuantum(remainingHardwareCycles uint64) uint64 {

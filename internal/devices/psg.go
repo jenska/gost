@@ -13,7 +13,10 @@ const (
 )
 
 type PSG struct {
-	address       byte
+	address byte
+	// registers mirrors what the CPU wrote to the chip's 16 registers, so a
+	// save state can rebuild the chip.
+	registers     [16]byte
 	clockDomain   *ym2149.ClockDomain
 	chip          *ym2149.Chip
 	portALatch    byte
@@ -44,6 +47,7 @@ func (p *PSG) WaitStates(cpu.Size, uint32) uint32 {
 
 func (p *PSG) Reset() {
 	p.address = 0
+	p.registers = [16]byte{}
 	p.portALatch = 0
 	p.portBLatch = 0
 	p.clockDomain.Reset()
@@ -64,6 +68,7 @@ func (p *PSG) Write(size cpu.Size, address uint32, value uint32) error {
 	case 2, 3:
 		data := byte(value)
 		p.chip.WriteData(data)
+		p.registers[p.address] = data
 		switch p.address {
 		case 14:
 			p.portALatch = data

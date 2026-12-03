@@ -73,6 +73,10 @@ type App struct {
 	hostCommands         []hostCommand
 	lastHostCommandError string
 
+	// toast is a short confirmation drawn over the picture until toastUntil.
+	toast      string
+	toastUntil time.Time
+
 	fileSelector      func() (string, error)
 	fileDialogResults chan fileDialogResult
 	fileDialogPending map[fileTarget]bool
@@ -266,6 +270,7 @@ func (a *App) Update() error {
 		a.setHostCursorMode(ebitenlib.CursorModeVisible)
 		a.overlay.Update()
 	} else {
+		a.handleStateHotkeys()
 		a.handleKeyboard()
 		a.handleMouse()
 	}
@@ -524,6 +529,7 @@ func (a *App) Draw(screen *ebitenlib.Image) {
 		return
 	}
 	screen.DrawImage(a.texture, nil)
+	a.drawToast(screen)
 }
 
 // DrawFinalScreen implements ebiten.FinalScreenDrawer. The ST picture is

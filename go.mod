@@ -6,8 +6,8 @@ require (
 	github.com/ebitengine/purego v0.11.3
 	github.com/ebitenui/ebitenui v0.7.3
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
-	github.com/jenska/m68kemu v1.9.0
-	github.com/jenska/ym2149 v1.3.0
+	github.com/jenska/m68kemu v1.10.0
+	github.com/jenska/ym2149 v1.3.2
 	golang.org/x/image v0.48.0
 )
 

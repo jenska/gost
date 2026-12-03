@@ -43,23 +43,27 @@ type (
 	// package-private so tests can inspect hardware state without making those
 	// internals part of the public API.
 	Machine struct {
-		cfg           *config.Config
-		bus           *cpu.Bus
-		cpu           *cpu.CPU
-		ram           *devices.RAM
-		rom           *devices.ROM
-		overlayROM    *devices.OverlayROM
-		memoryConfig  *devices.MemoryConfig
-		shifter       *devices.Shifter
-		glue          *devices.GLUE
-		mfp           *devices.MFP
-		acia          *devices.ACIA
-		fdc           *devices.FDC
-		psg           *devices.PSG
-		printer       *devices.PrinterPort
-		rs232         *devices.RS232
-		steSound      *devices.STESound
-		megaRTC       *devices.MegaRTC // nil unless cfg.MegaRTC
+		cfg          *config.Config
+		bus          *cpu.Bus
+		cpu          *cpu.CPU
+		ram          *devices.RAM
+		rom          *devices.ROM
+		overlayROM   *devices.OverlayROM
+		memoryConfig *devices.MemoryConfig
+		shifter      *devices.Shifter
+		glue         *devices.GLUE
+		mfp          *devices.MFP
+		acia         *devices.ACIA
+		fdc          *devices.FDC
+		psg          *devices.PSG
+		printer      *devices.PrinterPort
+		rs232        *devices.RS232
+		steSound     *devices.STESound
+		megaRTC      *devices.MegaRTC // nil unless cfg.MegaRTC
+		blitter      *devices.Blitter
+		scratch      *devices.ScratchRegion
+		// identity is what a save state must match to load into this machine.
+		identity      machineIdentity
 		clocked       []devices.Clocked
 		frameCycles   uint64
 		cpuCycleCarry uint64

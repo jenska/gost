@@ -109,6 +109,10 @@ type configPanel struct {
 	profileGrid  *widget.Container
 	profileEmpty *widget.Text
 
+	stateName  *widget.TextInput
+	stateGrid  *widget.Container
+	stateEmpty *widget.Text
+
 	// transientStatus is set while an explicit message (profile saved, error)
 	// should stay on the status line instead of the idle hint.
 	transientStatus bool
@@ -149,6 +153,10 @@ func newConfigPanel(app *App, mode configMode, initial config.Config) *configPan
 		p.newHardDiskPage(),
 		p.newDisplayPage(),
 		p.newProfilesPage(),
+	}
+	if mode == configModeOverlay && app.machine != nil {
+		// Save states need a running machine, so only the overlay has them.
+		p.pages = append(p.pages, p.newStatesPage())
 	}
 	p.container.AddChild(p.newBody())
 

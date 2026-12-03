@@ -113,6 +113,45 @@ func ListProfiles() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return listNames(dir, ".json")
+}
+
+// StateExt is the file extension of saved machine states.
+const StateExt = ".gst"
+
+// StateDir is the directory that holds saved machine states.
+func StateDir() (string, error) {
+	home, err := configHome()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, "states"), nil
+}
+
+// StatePath is the file a machine state saved under name lives in.
+func StatePath(name string) (string, error) {
+	if err := validateProfileName(name); err != nil {
+		return "", err
+	}
+	dir, err := StateDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, name+StateExt), nil
+}
+
+// ListStates returns the sorted names of all saved machine states.
+func ListStates() ([]string, error) {
+	dir, err := StateDir()
+	if err != nil {
+		return nil, err
+	}
+	return listNames(dir, StateExt)
+}
+
+// listNames returns the sorted base names of the files in dir with extension
+// ext; a missing dir has none.
+func listNames(dir, ext string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -125,7 +164,7 @@ func ListProfiles() ([]string, error) {
 		if entry.IsDir() {
 			continue
 		}
-		if strings.EqualFold(filepath.Ext(entry.Name()), ".json") {
+		if strings.EqualFold(filepath.Ext(entry.Name()), ext) {
 			names = append(names, strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())))
 		}
 	}
